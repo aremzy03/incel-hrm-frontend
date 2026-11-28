@@ -252,7 +252,7 @@ export default function LeaveDashboardPage() {
                 value={String(onLeaveToday)}
                 icon={<Users />}
                 trend="staff"
-                href="/leave/calendar"
+                href="/dashboard/calendar"
               />
             </div>
           </section>

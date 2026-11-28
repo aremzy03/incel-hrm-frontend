@@ -114,29 +114,30 @@ export const LEAVE_TOURS: TourDefinition[] = [
       },
       // —— Leave calendar ——
       {
+        route: "/dashboard",
         element: '[data-tour="leave-nav-calendar"]',
         title: "Leave calendar in the sidebar",
         description:
-          "Use Leave Calendar in the sidebar to see approved leave across your department.",
+          "Use Leave Calendar under Home to see approved leave across your department.",
         side: "right",
         align: "start",
       },
       {
-        route: "/leave/calendar",
+        route: "/dashboard/calendar",
         element: '[data-tour="leave-calendar-intro"]',
         title: "Leave calendar",
         description:
           "A monthly view of approved leave in your department so you can plan around colleagues' time off.",
       },
       {
-        route: "/leave/calendar",
+        route: "/dashboard/calendar",
         element: '[data-tour="leave-calendar-view"]',
         title: "Switch view",
         description:
           "Toggle between the full department calendar and a view focused on your own approved leave.",
       },
       {
-        route: "/leave/calendar",
+        route: "/dashboard/calendar",
         element: '[data-tour="leave-calendar-grid"]',
         title: "Monthly calendar",
         description:

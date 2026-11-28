@@ -10,6 +10,7 @@ interface StatusBadgeProps {
 const STYLE_MAP: Record<string, string> = {
   APPROVED: "bg-green-100 text-green-700",
   Approved: "bg-green-100 text-green-700",
+  Published: "bg-green-100 text-green-700",
   ACTIVE: "bg-green-100 text-green-700",
   Active: "bg-green-100 text-green-700",
   On: "bg-green-100 text-green-700",

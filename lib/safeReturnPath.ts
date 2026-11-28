@@ -1,5 +1,5 @@
 /** Default landing route after authentication. */
-export const DEFAULT_AFTER_LOGIN = "/leave";
+export const DEFAULT_AFTER_LOGIN = "/dashboard";
 
 const MAX_RETURN_LEN = 2000;
 
