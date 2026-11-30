@@ -30,6 +30,10 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
+function isPublicationReader(pathname: string) {
+  return /^\/dashboard\/publications\/(?!new$)[^/]+$/.test(pathname);
+}
+
 function formatRoles(roles: string[] | undefined | null): string {
   if (!roles?.length) return "";
   const unique = Array.from(new Set(roles.filter(Boolean)));
@@ -46,8 +50,14 @@ export function HrmShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const [dark, setDark] = useState(false);
   const [mobileSidebar, setMobileSidebar] = useState({ open: false, path: "" });
+  const readerRoute = isPublicationReader(pathname);
+  const [navCollapsed, setNavCollapsed] = useState(readerRoute);
   const mobileSidebarOpen =
     mobileSidebar.open && mobileSidebar.path === pathname;
+
+  useEffect(() => {
+    setNavCollapsed(readerRoute);
+  }, [readerRoute]);
 
   const moduleId = detectModule(pathname);
   const moduleConfig = MODULE_CONFIGS[moduleId];
@@ -64,10 +74,10 @@ export function HrmShell({ children }: { children: React.ReactNode }) {
   const tabs = useMemo<ModuleTab[]>(() => {
     const base = MODULE_TABS.filter((t) => t.id !== "users");
     if (canManageUsers(user)) {
-      const loansIdx = base.findIndex((t) => t.id === "loans");
+      const appraisalsIdx = base.findIndex((t) => t.id === "appraisals");
       const usersTab = MODULE_TABS.find((t) => t.id === "users")!;
       const next = [...base];
-      next.splice(loansIdx + 1, 0, usersTab);
+      next.splice(appraisalsIdx === -1 ? next.length : appraisalsIdx + 1, 0, usersTab);
       return next;
     }
     return base;
@@ -81,7 +91,12 @@ export function HrmShell({ children }: { children: React.ReactNode }) {
     <TourProvider module={tourModule}>
     <div className="min-h-screen bg-surface">
       {/* Desktop sidebar */}
-      <div className="fixed top-0 left-0 z-50 hidden h-screen lg:block">
+      <div
+        className={cn(
+          "fixed top-0 left-0 z-50 h-screen",
+          navCollapsed ? "hidden" : "hidden lg:block"
+        )}
+      >
         <ModuleSidebar
           config={moduleConfig}
           userRoles={userRoles}
@@ -96,7 +111,7 @@ export function HrmShell({ children }: { children: React.ReactNode }) {
         <>
           <button
             type="button"
-            className="fixed inset-0 z-40 bg-inverse-surface/40 lg:hidden"
+            className="fixed inset-0 z-40 bg-inverse-surface/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:hidden"
             aria-label="Close sidebar"
             onClick={() => setMobileSidebar({ open: false, path: pathname })}
           />
@@ -124,6 +139,10 @@ export function HrmShell({ children }: { children: React.ReactNode }) {
             : setMobileSidebar({ open: true, path: pathname })
         }
         sidebarOpen={mobileSidebarOpen}
+        desktopNavCollapsed={readerRoute ? navCollapsed : undefined}
+        onToggleDesktopNav={
+          readerRoute ? () => setNavCollapsed((collapsed) => !collapsed) : undefined
+        }
         userName={user?.full_name}
         userRoleLabel={formatRoles(user?.roles)}
         userInitials={user ? getInitials(user.full_name) : "??"}
@@ -132,7 +151,8 @@ export function HrmShell({ children }: { children: React.ReactNode }) {
       <main
         className={cn(
           "min-h-screen pt-32 pb-10",
-          "pl-gutter pr-gutter lg:pl-sidebar"
+          "pl-gutter pr-gutter",
+          !navCollapsed && "lg:pl-sidebar"
         )}
       >
         <div className="lg:ml-gutter">

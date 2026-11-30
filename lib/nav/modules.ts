@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  BookOpen,
   CalendarDays,
   Users,
   FilePlus,
@@ -19,7 +20,13 @@ import {
 import type { RoleName } from "@/lib/types/auth";
 import { LOAN_APPROVAL_NAV_ROLES } from "@/lib/rbac";
 
-export type ModuleId = "leave" | "loans" | "users" | "profile" | "appraisals";
+export type ModuleId =
+  | "dashboard"
+  | "leave"
+  | "loans"
+  | "users"
+  | "profile"
+  | "appraisals";
 
 export interface ModuleTab {
   id: ModuleId | "dashboard";
@@ -57,14 +64,28 @@ const LEAVE_APPROVER_ROLES: RoleName[] = [
 ];
 
 export const MODULE_TABS: ModuleTab[] = [
-  { id: "dashboard", label: "Dashboard", href: "/dashboard", disabled: true },
+  { id: "dashboard", label: "Dashboard", href: "/dashboard" },
   { id: "leave", label: "Leave Management", href: "/leave" },
   { id: "loans", label: "Staff Loans", href: "/loans" },
+  { id: "appraisals", label: "Appraisals", href: "/appraisals" },
   { id: "users", label: "Users", href: "/users" },
-  { id: "appraisals", label: "Appraisals", href: "/appraisals", disabled: true },
 ];
 
 export const MODULE_CONFIGS: Record<ModuleId, ModuleConfig> = {
+  dashboard: {
+    id: "dashboard",
+    sectionLabel: "Home",
+    navItems: [
+      { label: "Home", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Publications", href: "/dashboard/publications", icon: BookOpen },
+      {
+        label: "Leave Calendar",
+        href: "/dashboard/calendar",
+        icon: CalendarDays,
+        tourTarget: "leave-nav-calendar",
+      },
+    ],
+  },
   leave: {
     id: "leave",
     sectionLabel: "Leave Management",
@@ -88,12 +109,6 @@ export const MODULE_CONFIGS: Record<ModuleId, ModuleConfig> = {
         href: "/leave/admin",
         icon: CheckCircle,
         allowedRoles: LEAVE_APPROVER_ROLES,
-      },
-      {
-        label: "Leave Calendar",
-        href: "/leave/calendar",
-        icon: CalendarDays,
-        tourTarget: "leave-nav-calendar",
       },
       {
         label: "Leave settings",
@@ -208,6 +223,7 @@ export const MODULE_CONFIGS: Record<ModuleId, ModuleConfig> = {
 };
 
 export function detectModule(pathname: string): ModuleId {
+  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) return "dashboard";
   if (pathname.startsWith("/loans")) return "loans";
   if (pathname.startsWith("/users") || pathname.startsWith("/departments") || pathname.startsWith("/units"))
     return "users";
@@ -217,6 +233,9 @@ export function detectModule(pathname: string): ModuleId {
 }
 
 export function isModuleTabActive(pathname: string, href: string): boolean {
+  if (href === "/dashboard") {
+    return pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  }
   if (href === "/leave") {
     return pathname === "/leave" || pathname.startsWith("/leave/");
   }
@@ -235,7 +254,7 @@ export function isModuleTabActive(pathname: string, href: string): boolean {
 }
 
 export function isSidebarItemActive(pathname: string, href: string): boolean {
-  if (href === "/leave" || href === "/loans") {
+  if (href === "/dashboard" || href === "/leave" || href === "/loans") {
     return pathname === href;
   }
   if (href === "/leave/settings") {

@@ -37,9 +37,9 @@ export function ModuleSidebar({
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-outline-variant bg-surface-container-low">
       <div className="p-6">
         <Link
-          href="/leave"
+          href="/dashboard"
           onClick={onNavigate}
-          className="flex items-center gap-3"
+          className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Image
             src="/hrm.svg"
@@ -74,7 +74,7 @@ export function ModuleSidebar({
               data-tour={item.tourTarget}
               onClick={onNavigate}
               className={cn(
-                "flex items-center gap-3 px-4 py-3 text-body-md transition-colors duration-200",
+                "flex items-center gap-3 px-4 py-3 text-body-md transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 isActive
                   ? "border-l-4 border-primary-container bg-secondary-container font-bold text-on-secondary-fixed"
                   : "border-l-4 border-transparent text-on-surface-variant hover:bg-surface-variant"
@@ -92,7 +92,7 @@ export function ModuleSidebar({
           <Link
             href={config.cta.href}
             onClick={onNavigate}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-container px-4 py-3 text-label-md font-medium text-white shadow-sm transition-opacity hover:opacity-90"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-container px-4 py-3 text-label-md font-medium text-white shadow-sm transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <Plus className="h-4 w-4" />
             {config.cta.label}
@@ -107,7 +107,7 @@ export function ModuleSidebar({
           <button
             type="button"
             onClick={onLogout}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <LogOut className="h-4 w-4" />
             Log out

@@ -80,10 +80,11 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
+export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`/api/proxy/${path}`, {
     method: "GET",
     credentials: "include",
+    signal,
   });
   return handleResponse<T>(res);
 }
