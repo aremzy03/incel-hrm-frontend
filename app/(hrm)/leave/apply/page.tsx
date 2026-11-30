@@ -534,7 +534,7 @@ export default function ApplyLeavePage() {
                     Only one person per team, unit, or department can have
                     overlapping Annual or Casual leave.{" "}
                     <Link
-                      href="/leave/calendar"
+                      href="/dashboard/calendar"
                       className="text-primary hover:underline"
                     >
                       Check the calendar

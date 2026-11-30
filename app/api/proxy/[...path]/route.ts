@@ -121,16 +121,21 @@ async function proxyRequest(
     return NextResponse.json(data, { status: res.status });
   }
 
-  // Local leave attachments are streamed (PDF / images). Do not decode them as text.
-  const isBinary =
+  // File downloads (leave attachments, publication originals) must stay bytes.
+  // Decoding a Word file as text corrupts it, and the filename lives on Content-Disposition.
+  const disposition = res.headers.get("content-disposition");
+  const isFile =
+    Boolean(disposition) ||
     ct.startsWith("application/pdf") ||
     ct.startsWith("image/") ||
-    ct.startsWith("application/octet-stream");
-  if (isBinary) {
+    ct.startsWith("application/octet-stream") ||
+    ct.includes("wordprocessingml") ||
+    ct.includes("application/msword") ||
+    ct.includes("text/markdown");
+  if (isFile) {
     const buf = await res.arrayBuffer();
     const outHeaders = new Headers();
-    outHeaders.set("Content-Type", ct);
-    const disposition = res.headers.get("content-disposition");
+    if (ct) outHeaders.set("Content-Type", ct);
     if (disposition) outHeaders.set("Content-Disposition", disposition);
     return new NextResponse(buf, { status: res.status, headers: outHeaders });
   }

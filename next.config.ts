@@ -12,6 +12,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   `connect-src 'self' https: wss:${__impeccableLiveDev}`,
+  "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -34,6 +35,7 @@ const nextConfig: NextConfig = {
       { source: "/leave/assignments", destination: "/leave/settings/assignments", permanent: false },
       { source: "/leave/workflows", destination: "/leave/settings/workflows", permanent: false },
       { source: "/leave/calendars", destination: "/leave/settings/calendars", permanent: false },
+      { source: "/leave/calendar", destination: "/dashboard/calendar", permanent: false },
       {
         source: "/leave/public-holidays",
         destination: "/leave/settings/public-holidays",

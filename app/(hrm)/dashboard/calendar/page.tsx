@@ -277,7 +277,7 @@ export default function LeaveCalendarPage() {
       <div className="mx-auto max-w-7xl space-y-6">
         <Breadcrumb
           items={[
-            { label: "Leave Management", href: "/leave" },
+            { label: "Home", href: "/dashboard" },
             { label: "Leave Calendar" },
           ]}
         />

@@ -25,7 +25,7 @@ export function StatCard({
   const body = (
     <>
       <div className="mb-3 flex items-start justify-between gap-2">
-        <span className="text-label-md font-bold uppercase tracking-wider text-on-surface-variant">
+        <span className="line-clamp-3 min-w-0 break-words text-label-md font-bold uppercase tracking-wider text-on-surface-variant">
           {label}
         </span>
         <span
@@ -37,10 +37,15 @@ export function StatCard({
           {icon}
         </span>
       </div>
-      <div className="flex flex-wrap items-baseline gap-1">
-        <p className="text-headline-lg font-bold text-on-surface tabular-nums">{value}</p>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-1">
+        <p
+          className="line-clamp-2 min-w-0 max-w-full break-words text-headline-lg font-bold text-on-surface tabular-nums"
+          title={String(value)}
+        >
+          {value}
+        </p>
         {trend ? (
-          <p className="text-body-md font-medium text-on-surface-variant">{trend}</p>
+          <p className="min-w-0 break-words text-body-md font-medium text-on-surface-variant">{trend}</p>
         ) : null}
         {delta ? (
           <span
@@ -59,7 +64,7 @@ export function StatCard({
   );
 
   const className = cn(
-    "group relative block overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest p-4 custom-shadow transition-colors",
+    "group relative block min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 custom-shadow transition-colors",
     href
       ? "hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-11"
       : "hover:border-primary/30",
