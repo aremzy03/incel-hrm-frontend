@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, X, CheckCircle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/hrm/ui/StatusBadge";
+import { EmployeeAvatar } from "@/components/hrm/ui/EmployeeAvatar";
 import { PageHeader } from "@/components/hrm/ui/PageHeader";
 import { DataTable } from "@/components/hrm/ui/DataTable";
 import { apiGet, apiPost, ApiError } from "@/lib/api-client";
@@ -55,10 +56,6 @@ const TABLE_COLUMNS = [
   { key: "status", label: "Status" },
   { key: "action", label: "Actions" },
 ];
-
-function getInitials(firstName: string, lastName: string): string {
-  return `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase();
-}
 
 const selectClass =
   "rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
@@ -442,12 +439,10 @@ export default function AdminApprovalsPage() {
                 return {
                   employee: (
                     <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
-                        {getInitials(
-                          row.employee.first_name,
-                          row.employee.last_name
-                        )}
-                      </div>
+                      <EmployeeAvatar
+                        name={`${row.employee.first_name} ${row.employee.last_name}`}
+                        userId={row.employee.id}
+                      />
                       <div>
                         <p className="font-medium text-foreground">
                           {row.employee.first_name} {row.employee.last_name}

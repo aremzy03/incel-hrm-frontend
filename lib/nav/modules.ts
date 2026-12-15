@@ -8,6 +8,7 @@ import {
   CheckCircle,
   BarChart3,
   UserCircle,
+  KeyRound,
   Building2,
   Settings,
   Shield,
@@ -182,6 +183,7 @@ export const MODULE_CONFIGS: Record<ModuleId, ModuleConfig> = {
     sectionLabel: "Account",
     navItems: [
       { label: "My Profile", href: "/profile", icon: UserCircle },
+      { label: "Password", href: "/profile/password", icon: KeyRound },
     ],
   },
   appraisals: {
@@ -254,7 +256,7 @@ export function isModuleTabActive(pathname: string, href: string): boolean {
 }
 
 export function isSidebarItemActive(pathname: string, href: string): boolean {
-  if (href === "/dashboard" || href === "/leave" || href === "/loans") {
+  if (href === "/dashboard" || href === "/leave" || href === "/loans" || href === "/profile") {
     return pathname === href;
   }
   if (href === "/leave/settings") {

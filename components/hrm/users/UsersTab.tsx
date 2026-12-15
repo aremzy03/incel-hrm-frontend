@@ -14,14 +14,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { EmployeeAvatar } from "@/components/hrm/ui/EmployeeAvatar";
 import { useUsersPage, useCreateUser, useUpdateUser, useDeleteUser } from "@/lib/api/users";
 import type { User, UserCreatePayload, UserUpdatePayload } from "@/lib/types/auth";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function getInitials(name: string) {
-  return name.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-}
 
 function getDepartmentName(dept: User["department"]): string | null {
   if (!dept) return null;
@@ -365,9 +362,7 @@ export function UsersTab() {
                           href={`/users/${u.id}`}
                           className="flex items-center gap-3 rounded-md focus:outline-none focus:ring-2 focus:ring-ring"
                         >
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                            {getInitials(u.full_name)}
-                          </div>
+                          <EmployeeAvatar name={u.full_name} userId={u.id} className="h-9 w-9" />
                           <div className="min-w-0">
                             <p className="font-medium text-foreground hover:underline">
                               {u.full_name}

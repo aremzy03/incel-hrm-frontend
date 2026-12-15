@@ -50,9 +50,9 @@ export function ModuleSidebar({
             priority
           />
           <div className="min-w-0">
-            <h1 className="text-headline-md font-bold text-primary">
+            <p className="text-headline-md font-bold text-primary">
               Incel Group
-            </h1>
+            </p>
             <p className="text-label-md text-on-surface-variant">HR Portal</p>
           </div>
         </Link>

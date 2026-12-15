@@ -50,18 +50,6 @@ export function personnelToFormValues(data: UserPersonnel): PersonnelFormValues 
     landmark_of_permanent_address: data.landmark_of_permanent_address ?? "",
     residential_address: data.residential_address ?? "",
     permanent_address: data.permanent_address ?? "",
-    qualification_school: data.qualification_school ?? "",
-    qualification_course: data.qualification_course ?? "",
-    qualification_degree: data.qualification_degree ?? "",
-    qualification_grade: data.qualification_grade ?? "",
-    qualification_start_date: dateStr(data.qualification_start_date),
-    qualification_end_date: dateStr(data.qualification_end_date),
-    certification_institution: data.certification_institution ?? "",
-    certification_course: data.certification_course ?? "",
-    certification_issuing_body: data.certification_issuing_body ?? "",
-    certification_license_number: data.certification_license_number ?? "",
-    certification_start_date: dateStr(data.certification_start_date),
-    certification_end_date: dateStr(data.certification_end_date),
     next_of_kin_title: data.next_of_kin_title ?? "",
     next_of_kin_first_name: data.next_of_kin_first_name ?? "",
     next_of_kin_last_name: data.next_of_kin_last_name ?? "",
@@ -81,10 +69,6 @@ const DATE_FIELDS = new Set([
   "date_of_employment",
   "confirmation_date",
   "last_promotion_date",
-  "qualification_start_date",
-  "qualification_end_date",
-  "certification_start_date",
-  "certification_end_date",
   "contract_start_date",
   "contract_end_date",
 ]);
@@ -132,8 +116,6 @@ export type PersonnelSectionId =
   | "location"
   | "organization"
   | "employment"
-  | "education"
-  | "certification"
   | "nextOfKin"
   | "exit";
 
@@ -179,22 +161,6 @@ export const PERSONNEL_SECTION_FIELDS: Record<
     "tenure_on_grade",
     "cost_centre",
     "regions",
-  ],
-  education: [
-    "qualification_school",
-    "qualification_course",
-    "qualification_degree",
-    "qualification_grade",
-    "qualification_start_date",
-    "qualification_end_date",
-  ],
-  certification: [
-    "certification_institution",
-    "certification_course",
-    "certification_issuing_body",
-    "certification_license_number",
-    "certification_start_date",
-    "certification_end_date",
   ],
   nextOfKin: [
     "next_of_kin_title",

@@ -28,13 +28,34 @@ export function isLeaveTypeEligibleForGender(
   return true;
 }
 
+export function isAnnualLeaveType(
+  type: { code?: string; name?: string } | null | undefined
+): boolean {
+  return leaveTypeCode(type) === "ANNUAL";
+}
+
+export function isAnnualLeaveAllowed(
+  personnel:
+    | {
+        confirmation_status?: string | null;
+        confirmation_date?: string | null;
+      }
+    | null
+    | undefined
+): boolean {
+  if (!personnel || personnel.confirmation_status !== "CONFIRMED") return false;
+  return (
+    typeof personnel.confirmation_date === "string" &&
+    personnel.confirmation_date.trim() !== ""
+  );
+}
+
 export function isSickLeaveType(type: { code?: string; name?: string }): boolean {
   return leaveTypeCode(type) === "SICK";
 }
 
 export function isAnnualOrCasualType(type: { code?: string; name?: string }): boolean {
-  const code = leaveTypeCode(type);
-  return code === "ANNUAL" || code === "CASUAL";
+  return isAnnualLeaveType(type) || leaveTypeCode(type) === "CASUAL";
 }
 
 export function isRelieverRequiredByPolicy(params: {

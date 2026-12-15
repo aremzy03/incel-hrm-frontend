@@ -144,6 +144,7 @@ export function HrmShell({ children }: { children: React.ReactNode }) {
           readerRoute ? () => setNavCollapsed((collapsed) => !collapsed) : undefined
         }
         userName={user?.full_name}
+        userId={user?.id}
         userRoleLabel={formatRoles(user?.roles)}
         userInitials={user ? getInitials(user.full_name) : "??"}
       />

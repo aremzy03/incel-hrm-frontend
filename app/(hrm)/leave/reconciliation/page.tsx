@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -43,8 +43,13 @@ import {
   useReconciledLeaveRequestsPage,
 } from "@/lib/api/leave";
 import { useLeaveTypes } from "@/lib/api/leave-types";
+import { usePersonnel } from "@/lib/api/personnel";
 import { useLeavePolicyResolution } from "@/lib/api/leave-assignments";
-import { extractFieldError } from "@/lib/leave/reliever";
+import {
+  extractFieldError,
+  isAnnualLeaveAllowed,
+  isAnnualLeaveType,
+} from "@/lib/leave/reliever";
 import {
   downloadCsvTemplate,
   spansMultipleYears,
@@ -66,6 +71,60 @@ const EMPTY_BULK_ROW = (): LeaveReconcileRowPayload & { key: string } => ({
   reason: "",
   cover_person: "",
 });
+
+function BulkRowLeaveTypeSelect({
+  rowKey,
+  employeeId,
+  leaveTypeId,
+  leaveTypes,
+  onLeaveTypeChange,
+}: {
+  rowKey: string;
+  employeeId: string;
+  leaveTypeId: string;
+  leaveTypes: Array<{ id: string; name: string; code?: string }>;
+  onLeaveTypeChange: (key: string, leaveTypeId: string) => void;
+}) {
+  const { data: personnel, isPending: personnelPending } = usePersonnel(employeeId);
+  const annualAllowed = isAnnualLeaveAllowed(personnel);
+  const waitingForPersonnel = !!employeeId && personnelPending;
+  const options = leaveTypes.filter((t) => !isAnnualLeaveType(t) || annualAllowed);
+  const selectValue = options.some((t) => t.id === leaveTypeId) ? leaveTypeId : "";
+
+  useEffect(() => {
+    if (!leaveTypeId || waitingForPersonnel) return;
+    const selected = leaveTypes.find((t) => t.id === leaveTypeId);
+    if (!selected || !isAnnualLeaveType(selected)) return;
+    if (!annualAllowed) onLeaveTypeChange(rowKey, "");
+  }, [
+    annualAllowed,
+    employeeId,
+    leaveTypeId,
+    leaveTypes,
+    onLeaveTypeChange,
+    rowKey,
+    waitingForPersonnel,
+  ]);
+
+  return (
+    <>
+      <FieldLabel htmlFor={`bulk-type-${rowKey}`}>Leave type</FieldLabel>
+      <select
+        id={`bulk-type-${rowKey}`}
+        value={selectValue}
+        onChange={(e) => onLeaveTypeChange(rowKey, e.target.value)}
+        className={stitchSelectClass}
+      >
+        <option value="">Select…</option>
+        {options.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
 
 function formatBulkErrors(errors: BulkReconcileResponse["errors"]): string {
   return errors
@@ -117,7 +176,33 @@ export default function LeaveReconciliationPage() {
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [bulkMode, setBulkMode] = useState<"rows" | "csv">("rows");
 
+  const setBulkRowLeaveType = useCallback((key: string, nextLeaveTypeId: string) => {
+    setBulkRows((rows) =>
+      rows.map((row) => (row.key === key ? { ...row, leave_type: nextLeaveTypeId } : row))
+    );
+  }, []);
+
   const { data: leaveTypes = [] } = useLeaveTypes();
+  const { data: employeePersonnel, isPending: employeePersonnelPending } = usePersonnel(
+    employeeId ?? ""
+  );
+  const employeeAnnualAllowed = isAnnualLeaveAllowed(employeePersonnel);
+  const waitingForEmployeePersonnel = !!employeeId && employeePersonnelPending;
+  const singleLeaveTypes = leaveTypes.filter(
+    (t) => !isAnnualLeaveType(t) || employeeAnnualAllowed
+  );
+
+  useEffect(() => {
+    if (!leaveTypeId || waitingForEmployeePersonnel) return;
+    const selected = leaveTypes.find((t) => t.id === leaveTypeId);
+    if (!selected || !isAnnualLeaveType(selected)) return;
+    if (!employeeAnnualAllowed) setLeaveTypeId("");
+  }, [
+    employeeAnnualAllowed,
+    leaveTypeId,
+    leaveTypes,
+    waitingForEmployeePersonnel,
+  ]);
   const { data: resolution } = useLeavePolicyResolution(
     {
       employee: employeeId ?? undefined,
@@ -149,9 +234,16 @@ export default function LeaveReconciliationPage() {
 
   const crossYear = spansMultipleYears(startDate, endDate);
 
+  const selectedSingleType = leaveTypes.find((t) => t.id === leaveTypeId);
+  const annualSelectionReady =
+    !selectedSingleType ||
+    !isAnnualLeaveType(selectedSingleType) ||
+    employeeAnnualAllowed;
+
   const canSubmitSingle =
     employeeId &&
     leaveTypeId &&
+    annualSelectionReady &&
     startDate &&
     endDate &&
     reconciliationNote.trim().length > 0 &&
@@ -388,7 +480,7 @@ export default function LeaveReconciliationPage() {
                 <FieldLabel htmlFor="reconcile-leave-type">Leave Type</FieldLabel>
                 <select
                   id="reconcile-leave-type"
-                  value={leaveTypeId}
+                  value={singleLeaveTypes.some((t) => t.id === leaveTypeId) ? leaveTypeId : ""}
                   onChange={(e) => {
                     setLeaveTypeId(e.target.value);
                     setFieldErrors((f) => ({ ...f, leave_type: "" }));
@@ -397,7 +489,7 @@ export default function LeaveReconciliationPage() {
                   required
                 >
                   <option value="" disabled>Select leave type</option>
-                  {leaveTypes.map((t) => (
+                  {singleLeaveTypes.map((t) => (
                     <option key={t.id} value={t.id}>{t.name}</option>
                   ))}
                 </select>
@@ -717,26 +809,13 @@ export default function LeaveReconciliationPage() {
                     />
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <FieldLabel htmlFor={`bulk-type-${row.key}`}>Leave type</FieldLabel>
-                        <select
-                          id={`bulk-type-${row.key}`}
-                          value={row.leave_type}
-                          onChange={(e) =>
-                            setBulkRows((rows) =>
-                              rows.map((r) =>
-                                r.key === row.key
-                                  ? { ...r, leave_type: e.target.value }
-                                  : r
-                              )
-                            )
-                          }
-                          className={stitchSelectClass}
-                        >
-                          <option value="">Select…</option>
-                          {leaveTypes.map((t) => (
-                            <option key={t.id} value={t.id}>{t.name}</option>
-                          ))}
-                        </select>
+                        <BulkRowLeaveTypeSelect
+                          rowKey={row.key}
+                          employeeId={row.employee}
+                          leaveTypeId={row.leave_type}
+                          leaveTypes={leaveTypes}
+                          onLeaveTypeChange={setBulkRowLeaveType}
+                        />
                       </div>
                       <div>
                         <FieldLabel htmlFor={`bulk-note-${row.key}`}>Reconciliation note</FieldLabel>

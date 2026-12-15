@@ -106,9 +106,24 @@ export type UserPersonnelReadOnlyKeys =
   | "unit"
   | "team";
 
+/** Old single-block columns. Saves go to qualification and certification rows. */
+type LegacyPersonnelTextKeys =
+  | "qualification_school"
+  | "qualification_course"
+  | "qualification_degree"
+  | "qualification_grade"
+  | "qualification_start_date"
+  | "qualification_end_date"
+  | "certification_institution"
+  | "certification_course"
+  | "certification_issuing_body"
+  | "certification_license_number"
+  | "certification_start_date"
+  | "certification_end_date";
+
 export type UserPersonnelWritable = Omit<
   UserPersonnel,
-  UserPersonnelReadOnlyKeys
+  UserPersonnelReadOnlyKeys | LegacyPersonnelTextKeys
 > & {
   department?: string;
   unit?: string | null;
@@ -152,18 +167,6 @@ export type PersonnelFormValues = {
   landmark_of_permanent_address: string;
   residential_address: string;
   permanent_address: string;
-  qualification_school: string;
-  qualification_course: string;
-  qualification_degree: string;
-  qualification_grade: string;
-  qualification_start_date: string;
-  qualification_end_date: string;
-  certification_institution: string;
-  certification_course: string;
-  certification_issuing_body: string;
-  certification_license_number: string;
-  certification_start_date: string;
-  certification_end_date: string;
   next_of_kin_title: string;
   next_of_kin_first_name: string;
   next_of_kin_last_name: string;
