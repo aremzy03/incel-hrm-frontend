@@ -25,8 +25,15 @@ export const CSV_RECONCILE_TEMPLATE =
   "email,leave_type,start_date,end_date,reconciliation_note,reason,cover_person_email\n" +
   "employee@test.com,Annual,2025-03-10,2025-03-14,Confirmed absence,Absent,\n";
 
-export function downloadCsvTemplate() {
-  const blob = new Blob([CSV_RECONCILE_TEMPLATE], { type: "text/csv;charset=utf-8" });
+export const CSV_RECONCILE_TEMPLATE_WITH_ALLOWANCE =
+  "email,leave_type,start_date,end_date,reconciliation_note,reason,cover_person_email,request_leave_allowance\n" +
+  "employee@test.com,Annual,2025-03-10,2025-03-14,Confirmed absence,Absent,,false\n";
+
+export function downloadCsvTemplate(options?: { includeLeaveAllowance?: boolean }) {
+  const csv = options?.includeLeaveAllowance
+    ? CSV_RECONCILE_TEMPLATE_WITH_ALLOWANCE
+    : CSV_RECONCILE_TEMPLATE;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

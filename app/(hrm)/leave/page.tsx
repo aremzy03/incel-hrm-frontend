@@ -117,7 +117,7 @@ export default function LeaveDashboardPage() {
       return {
         employee: (
           <span className="flex items-center gap-3">
-            <EmployeeAvatar name={name} />
+            <EmployeeAvatar name={name} userId={row.employee.id} />
             <span className="font-medium text-on-surface">{name}</span>
           </span>
         ),

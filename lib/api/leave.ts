@@ -427,6 +427,41 @@ export async function cancelLeaveRequest(id: string, comment?: string) {
   );
 }
 
+export async function approveLeaveAllowance(id: string) {
+  return apiPost<LeaveRequest>(`leave-requests/${id}/allowance/approve`);
+}
+
+export async function declineLeaveAllowance(id: string, comment: string) {
+  return apiPost<LeaveRequest>(`leave-requests/${id}/allowance/decline`, {
+    comment,
+  });
+}
+
+function invalidateLeaveAllowanceQueries(
+  qc: ReturnType<typeof useQueryClient>,
+  id: string
+) {
+  qc.invalidateQueries({ queryKey: ["leave-requests"] });
+  qc.invalidateQueries({ queryKey: ["leave-request", id] });
+}
+
+export function useApproveLeaveAllowance() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => approveLeaveAllowance(id),
+    onSuccess: (_data, id) => invalidateLeaveAllowanceQueries(qc, id),
+  });
+}
+
+export function useDeclineLeaveAllowance() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, comment }: { id: string; comment: string }) =>
+      declineLeaveAllowance(id, comment),
+    onSuccess: (_data, vars) => invalidateLeaveAllowanceQueries(qc, vars.id),
+  });
+}
+
 export function useReconcileLeaveRequest() {
   const qc = useQueryClient();
   return useMutation({

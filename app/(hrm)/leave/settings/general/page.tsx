@@ -14,6 +14,7 @@ import { stitchCardClass, stitchFieldClass, stitchSelectClass } from "@/lib/desi
 import { useLeaveSettings, usePatchLeaveSettings } from "@/lib/api/leave-settings";
 import { useAccrualPreview } from "@/lib/api/leave-policies";
 import { useLeaveBalances, useAdjustLeaveBalance, useBalanceTransactions } from "@/lib/api/leave";
+import { LEAVE_ALLOWANCE_MIN_DAYS_DEFAULT } from "@/lib/leave/allowance";
 import { formatLeaveDays } from "@/lib/leave/format";
 import {
   crossYearLabel,
@@ -37,6 +38,18 @@ const APPROVAL_FLAGS = [
   ["allow_hr_override", "Allow HR to override policy checks"],
   ["prevent_self_approval", "Prevent people approving their own request"],
 ] as const;
+
+function settingsFormFrom(
+  data: LeaveSettings
+): Partial<LeaveSettings> & { reason?: string } {
+  return {
+    ...data,
+    leave_allowance_enabled: data.leave_allowance_enabled ?? false,
+    leave_allowance_min_days:
+      data.leave_allowance_min_days ?? LEAVE_ALLOWANCE_MIN_DAYS_DEFAULT,
+    reason: "",
+  };
+}
 
 function transactionLabel(type: string): string {
   switch (type) {
@@ -78,7 +91,7 @@ export default function LeaveSettingsPage() {
   const [liveMessage, setLiveMessage] = useState("");
 
   useEffect(() => {
-    if (data) setForm({ ...data, reason: "" });
+    if (data) setForm(settingsFormFrom(data));
   }, [data]);
 
   async function save(e: React.FormEvent) {
@@ -142,7 +155,7 @@ export default function LeaveSettingsPage() {
       <PageHeader
         className="mb-0"
         title="General leave settings"
-        subtitle="Organisation-wide year, notifications, SLA fallback, and encashment."
+        subtitle="Organisation-wide year, notifications, SLA fallback, encashment, and leave allowance."
       />
 
       <SettingsQueryPanel
@@ -355,6 +368,46 @@ export default function LeaveSettingsPage() {
             </p>
           </fieldset>
 
+          <fieldset className="space-y-2">
+            <legend className="text-title-sm font-semibold text-on-surface">Leave allowance</legend>
+            <label className="flex min-h-11 items-center gap-2 text-body-md">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={!!form.leave_allowance_enabled}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, leave_allowance_enabled: e.target.checked }))
+                }
+              />
+              Allow leave allowance requests
+            </label>
+            <div>
+              <FieldLabel htmlFor={`${formId}-allowance-min`}>
+                Minimum working days
+              </FieldLabel>
+              <input
+                id={`${formId}-allowance-min`}
+                type="number"
+                min={1}
+                className={stitchFieldClass}
+                value={form.leave_allowance_min_days ?? ""}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    leave_allowance_min_days:
+                      e.target.value === ""
+                        ? LEAVE_ALLOWANCE_MIN_DAYS_DEFAULT
+                        : Number(e.target.value),
+                  }))
+                }
+              />
+            </div>
+            <p className="text-body-md text-on-surface-variant">
+              Employees can request a leave allowance on annual leave that reaches this many
+              working days. The request is hidden when this is off.
+            </p>
+          </fieldset>
+
           <div>
             <FieldLabel htmlFor={`${formId}-reason`} optional>
               Note for the audit log
@@ -381,7 +434,7 @@ export default function LeaveSettingsPage() {
               disabled={patch.isPending || !data}
               onClick={() => {
                 if (!data) return;
-                setForm({ ...data, reason: "" });
+                setForm(settingsFormFrom(data));
                 setSaveError(null);
                 setSaveOk(null);
                 setLiveMessage("Form reset to last saved settings.");

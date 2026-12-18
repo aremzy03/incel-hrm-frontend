@@ -1,8 +1,9 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { FieldLabel } from "@/components/hrm/forms/FieldLabel";
 import { stitchFieldClass, stitchSelectClass } from "@/lib/design/field-styles";
+import { isAnnualLeaveType } from "@/lib/leave/reliever";
 import {
   accrualMethodLabel,
   overlapEnforcementLabel,
@@ -146,7 +147,19 @@ export function PolicyForm({
   readOnly?: boolean;
 }) {
   const formId = useId();
-  const patch = (partial: Partial<LeavePolicyWritePayload>) => setForm({ ...form, ...partial });
+  const annualLeaveType = isAnnualLeaveType(types.find((t) => t.id === form.leave_type));
+  const patch = (partial: Partial<LeavePolicyWritePayload>) => {
+    const next = { ...form, ...partial };
+    if (isAnnualLeaveType(types.find((t) => t.id === next.leave_type))) {
+      next.carry_forward = false;
+    }
+    setForm(next);
+  };
+
+  useEffect(() => {
+    if (!annualLeaveType || !form.carry_forward) return;
+    setForm({ ...form, carry_forward: false });
+  }, [annualLeaveType, form, setForm]);
 
   return (
     <div className="space-y-8">
@@ -402,49 +415,53 @@ export function PolicyForm({
 
       <section className="space-y-3">
         <h3 className="text-title-sm font-semibold text-on-surface">Year-end</h3>
-        <Check
-          id={`${formId}-carry`}
-          label="Carry forward unused days"
-          checked={!!form.carry_forward}
-          disabled={readOnly}
-          onChange={(v) => patch({ carry_forward: v })}
-        />
-        {!form.carry_forward ? (
-          <p className="text-body-md text-on-surface-variant">
-            Unused days expire at year-end.
-          </p>
+        {!annualLeaveType ? (
+          <>
+            <Check
+              id={`${formId}-carry`}
+              label="Carry forward unused days"
+              checked={!!form.carry_forward}
+              disabled={readOnly}
+              onChange={(v) => patch({ carry_forward: v })}
+            />
+            {!form.carry_forward ? (
+              <p className="text-body-md text-on-surface-variant">
+                Unused days expire at year-end.
+              </p>
+            ) : null}
+            <div>
+              <FieldLabel htmlFor={`${formId}-carry-max`} optional>
+                Carry-forward max days
+              </FieldLabel>
+              <input
+                id={`${formId}-carry-max`}
+                className={stitchFieldClass}
+                disabled={readOnly}
+                value={form.carry_forward_max_days ?? ""}
+                onChange={(e) => patch({ carry_forward_max_days: e.target.value || null })}
+              />
+            </div>
+            <div>
+              <FieldLabel htmlFor={`${formId}-carry-expiry`} optional>
+                Carry-forward expiry months
+              </FieldLabel>
+              <input
+                id={`${formId}-carry-expiry`}
+                type="number"
+                min={0}
+                className={stitchFieldClass}
+                disabled={readOnly}
+                value={form.carry_forward_expiry_months ?? ""}
+                onChange={(e) =>
+                  patch({
+                    carry_forward_expiry_months:
+                      e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+              />
+            </div>
+          </>
         ) : null}
-        <div>
-          <FieldLabel htmlFor={`${formId}-carry-max`} optional>
-            Carry-forward max days
-          </FieldLabel>
-          <input
-            id={`${formId}-carry-max`}
-            className={stitchFieldClass}
-            disabled={readOnly}
-            value={form.carry_forward_max_days ?? ""}
-            onChange={(e) => patch({ carry_forward_max_days: e.target.value || null })}
-          />
-        </div>
-        <div>
-          <FieldLabel htmlFor={`${formId}-carry-expiry`} optional>
-            Carry-forward expiry months
-          </FieldLabel>
-          <input
-            id={`${formId}-carry-expiry`}
-            type="number"
-            min={0}
-            className={stitchFieldClass}
-            disabled={readOnly}
-            value={form.carry_forward_expiry_months ?? ""}
-            onChange={(e) =>
-              patch({
-                carry_forward_expiry_months:
-                  e.target.value === "" ? null : Number(e.target.value),
-              })
-            }
-          />
-        </div>
         <Check
           id={`${formId}-forfeit-unused`}
           label="Forfeit unused when carry-forward is off"

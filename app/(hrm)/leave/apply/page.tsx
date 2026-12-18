@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useId } from "react";
+import { useEffect, useMemo, useState, useId } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle, CalendarRange, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle, CalendarRange, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Breadcrumb } from "@/components/hrm/ui/Breadcrumb";
 import { PageHeader } from "@/components/hrm/ui/PageHeader";
@@ -27,15 +27,20 @@ import {
   useEligibleRelievers,
 } from "@/lib/api/leave";
 import { useLeaveTypes } from "@/lib/api/leave-types";
+import { usePersonnel } from "@/lib/api/personnel";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   extractFieldError,
+  isAnnualLeaveAllowed,
+  isAnnualLeaveType,
   isAnnualOrCasualType,
   isLeaveTypeEligibleForGender,
   isRelieverRequired,
   isSickLeaveType,
   shouldShowRelieverField,
 } from "@/lib/leave/reliever";
+import { LeaveAllowanceCheckbox, useLeaveAllowanceSelection } from "@/components/hrm/leave/LeaveAllowanceClaim";
+import { leaveAllowancePayload } from "@/lib/leave/allowance";
 import { formatLeaveDays } from "@/lib/leave/format";
 import { useLeavePolicyResolution } from "@/lib/api/leave-assignments";
 import { canManageLeaveSettings } from "@/lib/leave/access";
@@ -68,6 +73,7 @@ const VALIDATION_FIELDS = [
   "end_date",
   "attachments",
   "file",
+  "request_leave_allowance",
 ] as const;
 
 function getValidationMessage(data: Record<string, unknown> | undefined): string {
@@ -151,6 +157,10 @@ export default function ApplyLeavePage() {
   const formId = useId();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { data: personnel, isPending: personnelPending, isSuccess: personnelLoaded } =
+    usePersonnel(user?.id ?? "");
+  const annualLeaveAllowed = isAnnualLeaveAllowed(personnel);
+  const showAnnualLeaveNotice = personnelLoaded && !annualLeaveAllowed;
 
   const [leaveTypeId, setLeaveTypeId] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -167,6 +177,7 @@ export default function ApplyLeavePage() {
   const [isEmergency, setIsEmergency] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileNotice, setFileNotice] = useState<string | null>(null);
+  const [requestAllowance, setRequestAllowance] = useState(false);
 
   const deptId =
     typeof user?.department === "string"
@@ -199,8 +210,17 @@ export default function ApplyLeavePage() {
 
   const allLeaveTypes: LeaveType[] = leaveTypesRaw ?? [];
   const leaveTypes = allLeaveTypes.filter(
-    (t) => t.is_active !== false && isLeaveTypeEligible(t, user?.gender)
+    (t) =>
+      t.is_active !== false &&
+      isLeaveTypeEligible(t, user?.gender) &&
+      (!isAnnualLeaveType(t) || annualLeaveAllowed)
   );
+
+  useEffect(() => {
+    if (!leaveTypeId || personnelPending || annualLeaveAllowed) return;
+    const selected = allLeaveTypes.find((t) => t.id === leaveTypeId);
+    if (selected && isAnnualLeaveType(selected)) setLeaveTypeId("");
+  }, [leaveTypeId, personnelPending, annualLeaveAllowed, allLeaveTypes]);
 
   const myRequests: LeaveRequest[] = Array.isArray(myRequestsRaw)
     ? myRequestsRaw
@@ -279,10 +299,25 @@ export default function ApplyLeavePage() {
         )
       : 0;
 
+  const allowanceOffer = useLeaveAllowanceSelection(
+    {
+      leaveType: selectedLeaveType,
+      startDate,
+      endDate: isHalfDay && halfDayAllowed ? startDate : endDate,
+      workingDays,
+    },
+    requestAllowance,
+    setRequestAllowance
+  );
+
   const noDepartment = !deptId;
+  const selectedIsBlockedAnnual =
+    !annualLeaveAllowed &&
+    allLeaveTypes.some((t) => t.id === leaveTypeId && isAnnualLeaveType(t));
   const baseFieldsValid =
     !noDepartment &&
     leaveTypeId !== "" &&
+    !selectedIsBlockedAnnual &&
     startDate !== "" &&
     endDate !== "";
   const attachmentSatisfied =
@@ -385,6 +420,7 @@ export default function ApplyLeavePage() {
     ...(isHr && blackoutOverride
       ? { blackout_override_reason: blackoutOverride }
       : {}),
+    ...leaveAllowancePayload(allowanceOffer, requestAllowance),
   };
 
   function onFilesChosen(list: FileList | null) {
@@ -481,6 +517,17 @@ export default function ApplyLeavePage() {
               className="mt-6 space-y-5"
             >
               <div data-tour="leave-type-select">
+                {showAnnualLeaveNotice && (
+                  <div
+                    className="mb-3 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100"
+                    role="alert"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p>
+                      Annual leave is available after HR confirms employment; other leave types can still be requested.
+                    </p>
+                  </div>
+                )}
                 <FieldLabel htmlFor={`${formId}-type`}>Leave Type</FieldLabel>
                 {typesLoading ? (
                   <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
@@ -651,6 +698,14 @@ export default function ApplyLeavePage() {
                   calculation.
                 </p>
               </div>
+
+              <LeaveAllowanceCheckbox
+                id={`${formId}-allowance`}
+                visible={allowanceOffer.eligible}
+                minDays={allowanceOffer.minDays}
+                checked={requestAllowance}
+                onCheckedChange={setRequestAllowance}
+              />
 
               {allowsSameDayLeave && (
                 <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-4">

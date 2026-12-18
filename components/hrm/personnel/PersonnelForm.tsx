@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, Pencil, Save } from "lucide-react";
+import { EmployeeAvatar } from "@/components/hrm/ui/EmployeeAvatar";
 import { usePersonnel, useUpdatePersonnel } from "@/lib/api/personnel";
+import { usePersonnelDocuments } from "@/lib/api/personnel-documents";
 import { ApiError } from "@/lib/api-client";
+import { PersonnelRecordLists } from "@/components/hrm/personnel/PersonnelRecordLists";
+import type { PersonnelDocumentsAccess } from "@/lib/personnel/documents-access";
 import {
   buildPersonnelPatchForFields,
   CONFIRMATION_STATUS_OPTIONS,
@@ -12,7 +16,6 @@ import {
   revertFormSectionFields,
   CONTRACT_TYPE_OPTIONS,
   formatPersonnelDate,
-  getInitials,
   getPersonnelErrorMessage,
   GENDER_OPTIONS,
   MARITAL_STATUS_OPTIONS,
@@ -28,6 +31,8 @@ import { stitchCardClass } from "@/lib/design/field-styles";
 interface PersonnelFormProps {
   userId: string;
   readOnly?: boolean;
+  /** Qualifications, certifications, biodata, and other files. Separate from personnel save. */
+  documentsAccess: PersonnelDocumentsAccess;
   onSaved?: (data: UserPersonnel) => void;
 }
 
@@ -84,7 +89,10 @@ function EditableSection({
       ) : null}
 
       {saveSuccess ? (
-        <p className="mb-4 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
+        <p
+          className="mb-4 rounded-lg bg-status-approved px-3 py-2 text-sm text-on-status-approved"
+          role="status"
+        >
           Changes saved successfully.
         </p>
       ) : null}
@@ -97,7 +105,7 @@ function EditableSection({
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
+            className="inline-flex items-center rounded-xl border border-border px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
             Cancel
           </button>
@@ -105,9 +113,13 @@ function EditableSection({
             type="button"
             onClick={onSave}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary-container px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {saving ? (
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Save className="h-4 w-4" aria-hidden />
+            )}
             Save
           </button>
         </div>
@@ -155,8 +167,14 @@ function Field({
 
 const grid2 = "grid gap-4 sm:grid-cols-2";
 
-export function PersonnelForm({ userId, readOnly = false, onSaved }: PersonnelFormProps) {
+export function PersonnelForm({
+  userId,
+  readOnly = false,
+  documentsAccess,
+  onSaved,
+}: PersonnelFormProps) {
   const { data: personnel, isLoading, error } = usePersonnel(userId);
+  const documents = usePersonnelDocuments(userId);
   const updatePersonnel = useUpdatePersonnel(userId);
   const [form, setForm] = useState<PersonnelFormValues | null>(null);
   const [baseline, setBaseline] = useState<PersonnelFormValues | null>(null);
@@ -324,8 +342,12 @@ export function PersonnelForm({ userId, readOnly = false, onSaved }: PersonnelFo
 
   if (isLoading || !form || !display) {
     return (
-      <div className="flex min-h-[24vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div
+        className="flex min-h-[24vh] items-center justify-center gap-3 text-sm text-muted-foreground"
+        role="status"
+      >
+        <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none" aria-hidden />
+        Loading personnel record
       </div>
     );
   }
@@ -339,6 +361,10 @@ export function PersonnelForm({ userId, readOnly = false, onSaved }: PersonnelFo
   }
 
   const score = Math.min(100, Math.max(0, display.completeness_score ?? 0));
+  const passport = (documents.data ?? []).find((doc) => doc.category === "PASSPORT");
+  const passportKey = passport
+    ? `${passport.id}:${passport.original_filename}:${passport.size}`
+    : "";
   const err = (key: keyof PersonnelFormValues) => fieldErrors[key];
 
   const deptLabel = display.department?.name ?? "—";
@@ -349,18 +375,15 @@ export function PersonnelForm({ userId, readOnly = false, onSaved }: PersonnelFo
 
   return (
     <div className="space-y-6">
-      <nav className="flex gap-6 border-b border-border" aria-label="Profile sections">
-        <span className="-mb-px border-b-2 border-primary pb-3 text-sm font-medium text-foreground">
-          Staff profile
-        </span>
-      </nav>
-
       <div className={cn(stitchCardClass, "p-6")}>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch">
           <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-center lg:items-start">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary text-2xl font-semibold text-primary-foreground">
-              {getInitials(display.full_name)}
-            </div>
+            <EmployeeAvatar
+              name={display.full_name}
+              userId={userId}
+              photoKey={passportKey}
+              className="h-20 w-20 text-2xl"
+            />
             <div className="min-w-0 flex-1 space-y-3">
               <div>
                 <h2 className="text-xl font-semibold text-foreground">{display.full_name}</h2>
@@ -380,7 +403,7 @@ export function PersonnelForm({ userId, readOnly = false, onSaved }: PersonnelFo
                   className="h-2 overflow-hidden rounded-full bg-muted"
                 >
                   <div
-                    className="h-full rounded-full bg-primary transition-all duration-300"
+                    className="h-full rounded-full bg-primary transition-all duration-300 motion-reduce:transition-none"
                     style={{ width: `${score}%` }}
                   />
                 </div>
@@ -432,6 +455,10 @@ export function PersonnelForm({ userId, readOnly = false, onSaved }: PersonnelFo
           </dl>
         </div>
       </div>
+
+      {documentsAccess !== "hidden" ? (
+        <PersonnelRecordLists userId={userId} canEdit={documentsAccess === "edit"} />
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
@@ -730,92 +757,6 @@ export function PersonnelForm({ userId, readOnly = false, onSaved }: PersonnelFo
         </div>
       </EditableSection>
 
-
-      <EditableSection title="Education information" {...sectionProps("education")}>
-        <div className={cn(grid2)}>
-          {(
-            [
-              ["School", "qualification_school", "pf-qual-school"],
-              ["Course", "qualification_course", "pf-qual-course"],
-              ["Degree", "qualification_degree", "pf-qual-degree"],
-              ["Grade", "qualification_grade", "pf-qual-grade"],
-            ] as const
-          ).map(([label, key, id]) => (
-            <Field key={key} label={label} id={id} error={err(key)}>
-              <input
-                id={id}
-                className={personnelFieldClass}
-                value={form[key]}
-                disabled={sectionDisabled("education")}
-                onChange={(e) => setField(key, e.target.value)}
-              />
-            </Field>
-          ))}
-          <Field label="Start date" id="pf-qual-start" error={err("qualification_start_date")}>
-            <input
-              id="pf-qual-start"
-              type="date"
-              className={personnelFieldClass}
-              value={form.qualification_start_date}
-              disabled={sectionDisabled("education")}
-              onChange={(e) => setField("qualification_start_date", e.target.value)}
-            />
-          </Field>
-          <Field label="End date" id="pf-qual-end" error={err("qualification_end_date")}>
-            <input
-              id="pf-qual-end"
-              type="date"
-              className={personnelFieldClass}
-              value={form.qualification_end_date}
-              disabled={sectionDisabled("education")}
-              onChange={(e) => setField("qualification_end_date", e.target.value)}
-            />
-          </Field>
-        </div>
-      </EditableSection>
-
-      <EditableSection title="Certification" {...sectionProps("certification")}>
-        <div className={cn(grid2)}>
-          {(
-            [
-              ["Institution", "certification_institution", "pf-cert-inst"],
-              ["Course", "certification_course", "pf-cert-course"],
-              ["Issuing body", "certification_issuing_body", "pf-cert-body"],
-              ["License number", "certification_license_number", "pf-cert-lic"],
-            ] as const
-          ).map(([label, key, id]) => (
-            <Field key={key} label={label} id={id} error={err(key)}>
-              <input
-                id={id}
-                className={personnelFieldClass}
-                value={form[key]}
-                disabled={sectionDisabled("certification")}
-                onChange={(e) => setField(key, e.target.value)}
-              />
-            </Field>
-          ))}
-          <Field label="Start date" id="pf-cert-start" error={err("certification_start_date")}>
-            <input
-              id="pf-cert-start"
-              type="date"
-              className={personnelFieldClass}
-              value={form.certification_start_date}
-              disabled={sectionDisabled("certification")}
-              onChange={(e) => setField("certification_start_date", e.target.value)}
-            />
-          </Field>
-          <Field label="End date" id="pf-cert-end" error={err("certification_end_date")}>
-            <input
-              id="pf-cert-end"
-              type="date"
-              className={personnelFieldClass}
-              value={form.certification_end_date}
-              disabled={sectionDisabled("certification")}
-              onChange={(e) => setField("certification_end_date", e.target.value)}
-            />
-          </Field>
-        </div>
-      </EditableSection>
 
       <EditableSection title="Next of kin" {...sectionProps("nextOfKin")}>
         <div className={cn(grid2)}>

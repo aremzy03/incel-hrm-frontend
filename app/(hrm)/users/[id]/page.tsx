@@ -6,14 +6,18 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/hrm/ui/PageHeader";
 import { PersonnelForm } from "@/components/hrm/personnel/PersonnelForm";
+import { useAuth } from "@/contexts/AuthContext";
 import { useUser } from "@/lib/api/users";
 import { useResetUserPassword } from "@/lib/api/password";
+import { personnelDocumentsAccessForViewer } from "@/lib/personnel/documents-access";
 import { cn } from "@/lib/utils";
 import { stitchCardClass, stitchFieldClass } from "@/lib/design/field-styles";
 
 export default function UserDetailPage() {
   const params = useParams();
   const id = params.id as string;
+  const { user: viewer } = useAuth();
+  const documentsAccess = personnelDocumentsAccessForViewer(viewer);
 
   const { data: user, isLoading: userLoading } = useUser(id);
   const resetPassword = useResetUserPassword(id);
@@ -111,7 +115,7 @@ export default function UserDetailPage() {
           </div>
         ) : null}
 
-        <PersonnelForm userId={id} />
+        <PersonnelForm userId={id} documentsAccess={documentsAccess} />
 
         <form
           onSubmit={handleReset}

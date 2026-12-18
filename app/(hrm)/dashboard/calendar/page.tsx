@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/hrm/ui/PageHeader";
+import { EmployeeAvatar } from "@/components/hrm/ui/EmployeeAvatar";
 import { Breadcrumb } from "@/components/hrm/ui/Breadcrumb";
 import { stitchCardClass } from "@/lib/design/field-styles";
 import { apiGet } from "@/lib/api-client";
@@ -46,15 +47,6 @@ const MONTH_NAMES = [
 ];
 
 const CHIP_LIMIT = 2;
-
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-}
 
 function isSameDay(a: Date, b: Date): boolean {
   return (
@@ -152,9 +144,11 @@ function DetailPanel({
             <ul className="space-y-3">
               {events.map((ev) => (
                 <li key={ev.id} className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
-                    {getInitials(ev.employee)}
-                  </div>
+                  <EmployeeAvatar
+                    name={ev.employee}
+                    userId={ev.employeeId}
+                    className="h-9 w-9"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-foreground">
                       {ev.employee}
