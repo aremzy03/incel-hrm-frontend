@@ -10,10 +10,19 @@ import { EmployeeAvatar } from "@/components/hrm/ui/EmployeeAvatar";
 import { PageHeader } from "@/components/hrm/ui/PageHeader";
 import { DataTable } from "@/components/hrm/ui/DataTable";
 import { apiGet, apiPost, ApiError } from "@/lib/api-client";
+import {
+  useApproveLeaveAllowance,
+  useDeclineLeaveAllowance,
+} from "@/lib/api/leave";
 import { useAuth } from "@/contexts/AuthContext";
 import { hasRole } from "@/lib/rbac";
 import { LEAVE_STATUS_DISPLAY } from "@/lib/types/leave";
 import { canUserActOnLeaveRequest } from "@/lib/leave/approval";
+import { canDecideLeaveAllowance } from "@/lib/leave/allowance";
+import {
+  LeaveAllowanceDecisionDialog,
+  LeaveAllowanceStatus,
+} from "@/components/hrm/leave/LeaveAllowanceClaim";
 import { ReconciledBadge } from "@/components/hrm/leave/ReconciledBadge";
 import { isReconciledRequest } from "@/lib/leave/reconciliation";
 import type {
@@ -54,6 +63,7 @@ const TABLE_COLUMNS = [
   { key: "days", label: "Days" },
   { key: "submitted", label: "Submitted" },
   { key: "status", label: "Status" },
+  { key: "allowance", label: "Allowance" },
   { key: "action", label: "Actions" },
 ];
 
@@ -207,6 +217,10 @@ export default function AdminApprovalsPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | LeaveStatus>("all");
   const [reconciledFilter, setReconciledFilter] = useState<"all" | "reconciled" | "normal">("all");
   const [modal, setModal] = useState<ModalState | null>(null);
+  const [allowanceModal, setAllowanceModal] = useState<{
+    record: LeaveRequest;
+    action: "approve" | "decline";
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -287,6 +301,44 @@ export default function AdminApprovalsPage() {
       showToast(msg);
     },
   });
+
+  const approveAllowance = useApproveLeaveAllowance();
+  const declineAllowance = useDeclineLeaveAllowance();
+
+  function handleAllowanceConfirm(comment: string) {
+    if (!allowanceModal) return;
+    const name = `${allowanceModal.record.employee.first_name} ${allowanceModal.record.employee.last_name}`;
+    if (allowanceModal.action === "approve") {
+      approveAllowance.mutate(allowanceModal.record.id, {
+        onSuccess: () => {
+          showToast(`Leave allowance for ${name} has been approved.`);
+          setAllowanceModal(null);
+        },
+        onError: (err) => {
+          showToast(
+            err instanceof ApiError ? err.message : "Failed to approve the leave allowance."
+          );
+        },
+      });
+      return;
+    }
+    const reason = comment.trim();
+    if (!reason) return;
+    declineAllowance.mutate(
+      { id: allowanceModal.record.id, comment: reason },
+      {
+        onSuccess: () => {
+          showToast(`Leave allowance for ${name} has been declined.`);
+          setAllowanceModal(null);
+        },
+        onError: (err) => {
+          showToast(
+            err instanceof ApiError ? err.message : "Failed to decline the leave allowance."
+          );
+        },
+      }
+    );
+  }
 
   function handleConfirm(reason: string) {
     if (!modal) return;
@@ -436,6 +488,9 @@ export default function AdminApprovalsPage() {
                 const isPending = PENDING_STATUSES.includes(status);
                 const { canApprove, canReject } = canUserActOnLeaveRequest(user, row);
                 const showActions = isPending && canApprove && canReject;
+                const allowanceDecision = canDecideLeaveAllowance(user, row);
+                const showAllowanceActions =
+                  allowanceDecision.canApprove || allowanceDecision.canDecline;
                 return {
                   employee: (
                     <div className="flex items-center gap-3">
@@ -483,6 +538,15 @@ export default function AdminApprovalsPage() {
                       {isReconciledRequest(row) && <ReconciledBadge />}
                     </div>
                   ),
+                  allowance: (
+                    <LeaveAllowanceStatus
+                      compact
+                      status={row.leave_allowance_status}
+                      note={row.leave_allowance_note}
+                      decidedBy={row.leave_allowance_decided_by}
+                      decidedAt={row.leave_allowance_decided_at}
+                    />
+                  ),
                   action: showActions ? (
                     <div className="flex items-center gap-2">
                       <button
@@ -502,6 +566,31 @@ export default function AdminApprovalsPage() {
                         Reject
                       </button>
                     </div>
+                  ) : showAllowanceActions ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {allowanceDecision.canApprove ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAllowanceModal({ record: row, action: "approve" })
+                          }
+                          className="rounded-md bg-green-600 px-3 py-1 text-xs text-white transition hover:bg-green-700"
+                        >
+                          Approve allowance
+                        </button>
+                      ) : null}
+                      {allowanceDecision.canDecline ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAllowanceModal({ record: row, action: "decline" })
+                          }
+                          className="rounded-md bg-destructive px-3 py-1 text-xs text-destructive-foreground transition hover:opacity-90"
+                        >
+                          Decline allowance
+                        </button>
+                      ) : null}
+                    </div>
                   ) : (
                     <span className="text-muted-foreground">&mdash;</span>
                   ),
@@ -513,8 +602,9 @@ export default function AdminApprovalsPage() {
               data-tour="leave-approval-actions"
               className="mt-3 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
             >
-              Use the Actions column to approve or reject pending requests. Open a
-              row for full details and approval history.
+              Use the Actions column to approve or reject pending requests, and to
+              approve or decline a leave allowance on approved leave. Open a row
+              for full details and approval history.
             </p>
           </>
         )}
@@ -526,6 +616,16 @@ export default function AdminApprovalsPage() {
           onClose={() => setModal(null)}
           onConfirm={handleConfirm}
           isPending={approveMutation.isPending || rejectMutation.isPending}
+        />
+      )}
+
+      {allowanceModal && (
+        <LeaveAllowanceDecisionDialog
+          action={allowanceModal.action}
+          employeeName={`${allowanceModal.record.employee.first_name} ${allowanceModal.record.employee.last_name}`}
+          onClose={() => setAllowanceModal(null)}
+          onConfirm={handleAllowanceConfirm}
+          isPending={approveAllowance.isPending || declineAllowance.isPending}
         />
       )}
 

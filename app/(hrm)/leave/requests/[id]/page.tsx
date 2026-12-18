@@ -41,12 +41,21 @@ import {
   filterLeaveAttachmentFiles,
   openLeaveAttachment,
   uploadLeaveAttachment,
+  useApproveLeaveAllowance,
+  useDeclineLeaveAllowance,
   useEditReconciledLeave,
   useEligibleRelievers,
   useLeaveAttachments,
 } from "@/lib/api/leave";
 import { useLeaveTypes } from "@/lib/api/leave-types";
 import { canUserActOnLeaveRequest } from "@/lib/leave/approval";
+import { canDecideLeaveAllowance, leaveAllowancePayload } from "@/lib/leave/allowance";
+import {
+  LeaveAllowanceCheckbox,
+  LeaveAllowanceDecisionDialog,
+  LeaveAllowanceStatus,
+  useLeaveAllowanceSelection,
+} from "@/components/hrm/leave/LeaveAllowanceClaim";
 import { isReconciledRequest } from "@/lib/leave/reconciliation";
 import { hasRole } from "@/lib/rbac";
 import { UserSearchField } from "@/components/hrm/leave/UserSearchField";
@@ -358,6 +367,9 @@ export default function LeaveRequestDetailPage({
   const [emergencyOverride, setEmergencyOverride] = useState<boolean | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [allowanceChecked, setAllowanceChecked] = useState(false);
+  const [allowanceRequestId, setAllowanceRequestId] = useState<string | null>(null);
+  const [allowanceDialog, setAllowanceDialog] = useState<"approve" | "decline" | null>(null);
   const { data: attachments = [] } = useLeaveAttachments(id);
 
   useEffect(() => {
@@ -385,6 +397,40 @@ export default function LeaveRequestDetailPage({
   const isOwnDraft =
     request?.status === "DRAFT" && request?.employee?.id === user?.id;
   const canEdit = !!request && isOwnDraft;
+
+  if (request && request.id !== allowanceRequestId) {
+    setAllowanceRequestId(request.id);
+    setAllowanceChecked(!!request.request_leave_allowance);
+  }
+
+  const allowanceLeaveType =
+    leaveTypes.find((t) => t.id === (editForm?.leave_type ?? request?.leave_type?.id)) ??
+    request?.leave_type;
+  const allowanceStart = editForm?.start_date ?? request?.start_date ?? "";
+  const allowanceEnd = editForm?.end_date ?? request?.end_date ?? "";
+  const allowanceDatesMatch =
+    !!request &&
+    allowanceStart === request.start_date &&
+    allowanceEnd === request.end_date;
+  const savedWorkingDays = Number(request?.total_working_days);
+  const allowanceWorkingDays = request?.is_half_day
+    ? Number.isFinite(savedWorkingDays)
+      ? savedWorkingDays
+      : 0.5
+    : allowanceDatesMatch && Number.isFinite(savedWorkingDays)
+      ? savedWorkingDays
+      : undefined;
+  const allowanceOffer = useLeaveAllowanceSelection(
+    {
+      leaveType: allowanceLeaveType,
+      startDate: allowanceStart,
+      endDate: allowanceEnd,
+      workingDays: allowanceWorkingDays,
+      active: canEdit,
+    },
+    allowanceChecked,
+    setAllowanceChecked
+  );
 
   const { data: eligibleRelievers, isLoading: relieversLoading } =
     useEligibleRelievers({
@@ -494,6 +540,9 @@ export default function LeaveRequestDetailPage({
     },
   });
 
+  const approveAllowance = useApproveLeaveAllowance();
+  const declineAllowance = useDeclineLeaveAllowance();
+
   const rejectMutation = useMutation({
     mutationFn: (payload: { comment: string }) =>
       apiPost<LeaveRequest>(`leave-requests/${id}/reject`, payload),
@@ -577,6 +626,7 @@ export default function LeaveRequestDetailPage({
     isHr && isReconciled && request.status === "APPROVED";
   const canHrCancelApproved =
     isHr && request.status === "APPROVED";
+  const allowanceDecision = canDecideLeaveAllowance(user, request);
 
   const baseForm = {
     leave_type: request.leave_type.id,
@@ -654,6 +704,7 @@ export default function LeaveRequestDetailPage({
       ...(editForm.cover_person
         ? { cover_person: editForm.cover_person }
         : {}),
+      ...leaveAllowancePayload(allowanceOffer, allowanceChecked),
     });
   }
 
@@ -668,6 +719,7 @@ export default function LeaveRequestDetailPage({
       reason: values.reason,
       is_emergency: isEmergency,
       ...(values.cover_person ? { cover_person: values.cover_person } : {}),
+      ...leaveAllowancePayload(allowanceOffer, allowanceChecked),
     };
   }
 
@@ -677,10 +729,48 @@ export default function LeaveRequestDetailPage({
     setCoverPersonError(null);
     const payload = buildDraftPayload(formValues, emergencyChecked);
     const emergencyChanged = emergencyChecked !== request.is_emergency;
+    const allowanceWrite = leaveAllowancePayload(allowanceOffer, allowanceChecked);
+    const allowanceChanged =
+      "request_leave_allowance" in allowanceWrite &&
+      allowanceWrite.request_leave_allowance !== !!request.request_leave_allowance;
     saveAndSubmitMutation.mutate({
       submit: payload,
-      patch: editForm || emergencyChanged ? payload : undefined,
+      patch: editForm || emergencyChanged || allowanceChanged ? payload : undefined,
     });
+  }
+
+  function handleAllowanceConfirm(comment: string) {
+    if (!request || !allowanceDialog) return;
+    if (allowanceDialog === "approve") {
+      approveAllowance.mutate(request.id, {
+        onSuccess: () => {
+          setAllowanceDialog(null);
+          setEditError(null);
+        },
+        onError: (err) => {
+          setEditError(
+            err instanceof ApiError ? err.message : "Failed to approve the leave allowance."
+          );
+        },
+      });
+      return;
+    }
+    const reason = comment.trim();
+    if (!reason) return;
+    declineAllowance.mutate(
+      { id: request.id, comment: reason },
+      {
+        onSuccess: () => {
+          setAllowanceDialog(null);
+          setEditError(null);
+        },
+        onError: (err) => {
+          setEditError(
+            err instanceof ApiError ? err.message : "Failed to decline the leave allowance."
+          );
+        },
+      }
+    );
   }
 
   async function handleUploadFiles(list: FileList | null) {
@@ -855,6 +945,26 @@ export default function LeaveRequestDetailPage({
               Cancel leave
             </button>
           )}
+          {allowanceDecision.canApprove ? (
+            <button
+              type="button"
+              onClick={() => setAllowanceDialog("approve")}
+              disabled={approveAllowance.isPending}
+              className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-green-700 disabled:opacity-50"
+            >
+              Approve allowance
+            </button>
+          ) : null}
+          {allowanceDecision.canDecline ? (
+            <button
+              type="button"
+              onClick={() => setAllowanceDialog("decline")}
+              disabled={declineAllowance.isPending}
+              className="rounded-lg bg-destructive px-3 py-1.5 text-sm font-semibold text-destructive-foreground transition hover:opacity-90 disabled:opacity-50"
+            >
+              Decline allowance
+            </button>
+          ) : null}
           {canEdit && !editForm && (
             <>
               <button
@@ -877,6 +987,16 @@ export default function LeaveRequestDetailPage({
           )}
         </div>
       </div>
+
+      {allowanceDialog && (
+        <LeaveAllowanceDecisionDialog
+          action={allowanceDialog}
+          employeeName={employeeName}
+          onClose={() => setAllowanceDialog(null)}
+          onConfirm={handleAllowanceConfirm}
+          isPending={approveAllowance.isPending || declineAllowance.isPending}
+        />
+      )}
 
       {approvalModal && (
         <ApproverConfirmModal
@@ -1003,10 +1123,17 @@ export default function LeaveRequestDetailPage({
                           f ? { ...f, end_date: e.target.value } : null
                         )
                       }
-                      className={stitchFieldClass}
-                    />
+                    className={stitchFieldClass}
+                  />
                   </div>
                 </div>
+                <LeaveAllowanceCheckbox
+                  id={`leave-edit-allowance-${id}`}
+                  visible={allowanceOffer.eligible}
+                  minDays={allowanceOffer.minDays}
+                  checked={allowanceChecked}
+                  onCheckedChange={setAllowanceChecked}
+                />
                 <div>
                   <FieldLabel htmlFor={`leave-edit-reason-${id}`} optional>
                     Reason
@@ -1164,6 +1291,26 @@ export default function LeaveRequestDetailPage({
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 This is marked as an emergency leave request.
               </div>
+            )}
+
+            {canEdit && allowanceOffer.eligible ? (
+              <div className="mt-4">
+                <LeaveAllowanceCheckbox
+                  id={`leave-view-allowance-${id}`}
+                  visible
+                  minDays={allowanceOffer.minDays}
+                  checked={allowanceChecked}
+                  onCheckedChange={setAllowanceChecked}
+                />
+              </div>
+            ) : null}
+            {canEdit ? null : (
+              <LeaveAllowanceStatus
+                status={request.leave_allowance_status}
+                note={request.leave_allowance_note}
+                decidedBy={request.leave_allowance_decided_by}
+                decidedAt={request.leave_allowance_decided_at}
+              />
             )}
 
             {request.reason && (

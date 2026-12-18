@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +17,10 @@ import { PageHeader } from "@/components/hrm/ui/PageHeader";
 import { Breadcrumb } from "@/components/hrm/ui/Breadcrumb";
 import { FieldLabel } from "@/components/hrm/forms/FieldLabel";
 import { UserSearchField } from "@/components/hrm/leave/UserSearchField";
+import {
+  LeaveAllowanceCheckbox,
+  useLeaveAllowanceSelection,
+} from "@/components/hrm/leave/LeaveAllowanceClaim";
 import { LeaveBalancePanel } from "@/components/hrm/leave/LeaveBalancePanel";
 import { ReconciledBadge } from "@/components/hrm/leave/ReconciledBadge";
 import { StatusBadge } from "@/components/hrm/ui/StatusBadge";
@@ -50,6 +54,7 @@ import {
   isAnnualLeaveAllowed,
   isAnnualLeaveType,
 } from "@/lib/leave/reliever";
+import { leaveAllowancePayload, type LeaveAllowanceOffer } from "@/lib/leave/allowance";
 import {
   downloadCsvTemplate,
   spansMultipleYears,
@@ -70,6 +75,7 @@ const EMPTY_BULK_ROW = (): LeaveReconcileRowPayload & { key: string } => ({
   reconciliation_note: "",
   reason: "",
   cover_person: "",
+  request_leave_allowance: false,
 });
 
 function BulkRowLeaveTypeSelect({
@@ -126,6 +132,49 @@ function BulkRowLeaveTypeSelect({
   );
 }
 
+function BulkRowAllowance({
+  rowKey,
+  leaveType,
+  startDate,
+  endDate,
+  checked,
+  onCheckedChange,
+  offersRef,
+}: {
+  rowKey: string;
+  leaveType: { code?: string; name?: string } | null | undefined;
+  startDate: string;
+  endDate: string;
+  checked: boolean;
+  onCheckedChange: (key: string, next: boolean) => void;
+  offersRef: { current: Record<string, LeaveAllowanceOffer> };
+}) {
+  const setChecked = useCallback(
+    (next: boolean) => onCheckedChange(rowKey, next),
+    [onCheckedChange, rowKey]
+  );
+  const offer = useLeaveAllowanceSelection(
+    { leaveType, startDate, endDate },
+    checked,
+    setChecked
+  );
+  offersRef.current[rowKey] = {
+    ready: offer.ready,
+    enabled: offer.enabled,
+    eligible: offer.eligible,
+    minDays: offer.minDays,
+  };
+  return (
+    <LeaveAllowanceCheckbox
+      id={`bulk-allowance-${rowKey}`}
+      visible={offer.eligible}
+      minDays={offer.minDays}
+      checked={checked}
+      onCheckedChange={setChecked}
+    />
+  );
+}
+
 function formatBulkErrors(errors: BulkReconcileResponse["errors"]): string {
   return errors
     .map((e) => {
@@ -166,6 +215,8 @@ export default function LeaveReconciliationPage() {
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [requestAllowance, setRequestAllowance] = useState(false);
+  const bulkAllowanceOffers = useRef<Record<string, LeaveAllowanceOffer>>({});
 
   // Bulk state
   const [bulkRows, setBulkRows] = useState(() => [EMPTY_BULK_ROW()]);
@@ -179,6 +230,14 @@ export default function LeaveReconciliationPage() {
   const setBulkRowLeaveType = useCallback((key: string, nextLeaveTypeId: string) => {
     setBulkRows((rows) =>
       rows.map((row) => (row.key === key ? { ...row, leave_type: nextLeaveTypeId } : row))
+    );
+  }, []);
+
+  const setBulkAllowance = useCallback((key: string, next: boolean) => {
+    setBulkRows((rows) =>
+      rows.map((row) =>
+        row.key === key ? { ...row, request_leave_allowance: next } : row
+      )
     );
   }, []);
 
@@ -235,6 +294,15 @@ export default function LeaveReconciliationPage() {
   const crossYear = spansMultipleYears(startDate, endDate);
 
   const selectedSingleType = leaveTypes.find((t) => t.id === leaveTypeId);
+  const allowanceOffer = useLeaveAllowanceSelection(
+    {
+      leaveType: selectedSingleType,
+      startDate,
+      endDate,
+    },
+    requestAllowance,
+    setRequestAllowance
+  );
   const annualSelectionReady =
     !selectedSingleType ||
     !isAnnualLeaveType(selectedSingleType) ||
@@ -277,6 +345,7 @@ export default function LeaveReconciliationPage() {
         ...(requiresAttachment
           ? { attachment_override_reason: overrideReason }
           : {}),
+        ...leaveAllowancePayload(allowanceOffer, requestAllowance),
       });
       if (attachmentFiles.length && created.id) {
         setUploadingAttachment(true);
@@ -312,6 +381,7 @@ export default function LeaveReconciliationPage() {
           "cover_person",
           "leave_balance",
           "leave_request",
+          "request_leave_allowance",
         ]) {
           const msg = extractFieldError(d, key);
           if (msg) fields[key] = msg;
@@ -342,6 +412,15 @@ export default function LeaveReconciliationPage() {
         reconciliation_note: r.reconciliation_note.trim(),
         reason: r.reason?.trim() || undefined,
         cover_person: r.cover_person || undefined,
+        ...leaveAllowancePayload(
+          bulkAllowanceOffers.current[r.key] ?? {
+            ready: false,
+            enabled: false,
+            eligible: false,
+            minDays: allowanceOffer.minDays,
+          },
+          !!r.request_leave_allowance
+        ),
       }));
 
     if (rows.length === 0) {
@@ -542,6 +621,17 @@ export default function LeaveReconciliationPage() {
                   be deducted from each year&apos;s balance separately.
                 </div>
               )}
+
+              <LeaveAllowanceCheckbox
+                id="reconcile-allowance"
+                visible={allowanceOffer.eligible}
+                minDays={allowanceOffer.minDays}
+                checked={requestAllowance}
+                onCheckedChange={setRequestAllowance}
+              />
+              {fieldErrors.request_leave_allowance ? (
+                <p className="text-xs text-destructive">{fieldErrors.request_leave_allowance}</p>
+              ) : null}
 
               <div>
                 <FieldLabel htmlFor="reconcile-reason" optional>
@@ -873,6 +963,15 @@ export default function LeaveReconciliationPage() {
                         />
                       </div>
                     </div>
+                    <BulkRowAllowance
+                      rowKey={row.key}
+                      leaveType={leaveTypes.find((t) => t.id === row.leave_type)}
+                      startDate={row.start_date}
+                      endDate={row.end_date}
+                      checked={!!row.request_leave_allowance}
+                      onCheckedChange={setBulkAllowance}
+                      offersRef={bulkAllowanceOffers}
+                    />
                   </div>
                 ))}
               </div>
@@ -902,7 +1001,11 @@ export default function LeaveReconciliationPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={downloadCsvTemplate}
+                  onClick={() =>
+                    downloadCsvTemplate({
+                      includeLeaveAllowance: allowanceOffer.enabled,
+                    })
+                  }
                   className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium transition hover:bg-muted"
                 >
                   <Download className="h-4 w-4" /> Download template
@@ -910,6 +1013,10 @@ export default function LeaveReconciliationPage() {
                 <p className="text-xs text-muted-foreground">
                   Columns: email, leave_type, start_date, end_date, reconciliation_note,
                   reason, cover_person_email
+                  {allowanceOffer.enabled ? ", request_leave_allowance" : ""}.
+                  {allowanceOffer.enabled
+                    ? " Use true in request_leave_allowance to request a leave allowance. Leave it blank or false otherwise."
+                    : ""}
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-center">

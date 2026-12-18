@@ -39,6 +39,8 @@ import {
   isSickLeaveType,
   shouldShowRelieverField,
 } from "@/lib/leave/reliever";
+import { LeaveAllowanceCheckbox, useLeaveAllowanceSelection } from "@/components/hrm/leave/LeaveAllowanceClaim";
+import { leaveAllowancePayload } from "@/lib/leave/allowance";
 import { formatLeaveDays } from "@/lib/leave/format";
 import { useLeavePolicyResolution } from "@/lib/api/leave-assignments";
 import { canManageLeaveSettings } from "@/lib/leave/access";
@@ -71,6 +73,7 @@ const VALIDATION_FIELDS = [
   "end_date",
   "attachments",
   "file",
+  "request_leave_allowance",
 ] as const;
 
 function getValidationMessage(data: Record<string, unknown> | undefined): string {
@@ -174,6 +177,7 @@ export default function ApplyLeavePage() {
   const [isEmergency, setIsEmergency] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileNotice, setFileNotice] = useState<string | null>(null);
+  const [requestAllowance, setRequestAllowance] = useState(false);
 
   const deptId =
     typeof user?.department === "string"
@@ -295,6 +299,17 @@ export default function ApplyLeavePage() {
         )
       : 0;
 
+  const allowanceOffer = useLeaveAllowanceSelection(
+    {
+      leaveType: selectedLeaveType,
+      startDate,
+      endDate: isHalfDay && halfDayAllowed ? startDate : endDate,
+      workingDays,
+    },
+    requestAllowance,
+    setRequestAllowance
+  );
+
   const noDepartment = !deptId;
   const selectedIsBlockedAnnual =
     !annualLeaveAllowed &&
@@ -405,6 +420,7 @@ export default function ApplyLeavePage() {
     ...(isHr && blackoutOverride
       ? { blackout_override_reason: blackoutOverride }
       : {}),
+    ...leaveAllowancePayload(allowanceOffer, requestAllowance),
   };
 
   function onFilesChosen(list: FileList | null) {
@@ -682,6 +698,14 @@ export default function ApplyLeavePage() {
                   calculation.
                 </p>
               </div>
+
+              <LeaveAllowanceCheckbox
+                id={`${formId}-allowance`}
+                visible={allowanceOffer.eligible}
+                minDays={allowanceOffer.minDays}
+                checked={requestAllowance}
+                onCheckedChange={setRequestAllowance}
+              />
 
               {allowsSameDayLeave && (
                 <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-4">

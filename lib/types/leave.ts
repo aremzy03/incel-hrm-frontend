@@ -219,6 +219,13 @@ export interface LeaveBalanceTransaction {
 
 export type HalfDayPeriod = "AM" | "PM" | "";
 
+export type LeaveAllowanceStatus =
+  | "NONE"
+  | "REQUESTED"
+  | "APPROVED"
+  | "DECLINED"
+  | "WITHDRAWN";
+
 export interface LeaveRequest {
   id: string;
   employee: EmployeeMinimal;
@@ -244,6 +251,11 @@ export interface LeaveRequest {
   calculation_snapshot?: LeaveCalculationSnapshot | null;
   workflow_snapshot?: WorkflowSnapshot | null;
   stage_entered_at?: string | null;
+  request_leave_allowance?: boolean;
+  leave_allowance_status?: LeaveAllowanceStatus;
+  leave_allowance_note?: string;
+  leave_allowance_decided_by?: EmployeeMinimal | string | null;
+  leave_allowance_decided_at?: string | null;
 }
 
 export interface LeaveAttachment {
@@ -310,6 +322,7 @@ export interface LeaveRequestCreatePayload {
   is_half_day?: boolean;
   half_day_period?: HalfDayPeriod;
   blackout_override_reason?: string;
+  request_leave_allowance?: boolean;
 }
 
 export interface LeaveTypeCreatePayload {
@@ -371,6 +384,7 @@ export interface LeaveReconcilePayload {
   allow_insufficient_balance?: boolean;
   notify_department_colleagues?: boolean;
   attachment_override_reason?: string;
+  request_leave_allowance?: boolean;
 }
 
 export interface LeaveReconcileRowPayload {
@@ -381,6 +395,7 @@ export interface LeaveReconcileRowPayload {
   reconciliation_note: string;
   reason?: string;
   cover_person?: string | null;
+  request_leave_allowance?: boolean;
 }
 
 export interface BulkReconcilePayload {
@@ -428,6 +443,8 @@ export interface LeaveSettings {
   approval_sla_hours?: number | null;
   encashment_allowed?: boolean;
   encashment_max_days?: number | null;
+  leave_allowance_enabled?: boolean;
+  leave_allowance_min_days?: number;
 }
 
 export interface WorkingCalendar {
